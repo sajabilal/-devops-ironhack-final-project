@@ -6,13 +6,14 @@ on:
   workflow_dispatch:
 
 jobs:
-  deploy:
-    runs-on: ubuntu:latest
-   
+  setup:
+    runs-on: ubuntu-latest
+    outputs:
+      kubeconfig: ${{ steps.kubeconfig.outputs.kubeconfig_path }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
- 
+
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v5.1.1
         with:
@@ -26,8 +27,23 @@ jobs:
           sudo mv /tmp/eksctl /usr/local/bin
 
       - name: Update Kubeconfig
-        run: eksctl utils write-kubeconfig --cluster diogo-ft-cluster --region us-east-2
- 
+        id: kubeconfig
+        run: |
+          eksctl utils write-kubeconfig --cluster diogo-ft-cluster --region us-east-2
+          echo "::set-output name=kubeconfig_path::~/.kube/config"
+
+  deploy:
+    needs: setup
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set KUBECONFIG
+        run: |
+          echo "Using kubeconfig from setup job"
+          export KUBECONFIG=~/.kube/config
+
       - name: Apply Kubernetes Manifests
         run: |
           kubectl apply -f .
